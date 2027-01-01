@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +53,8 @@ import es.ishigooka.iforgor.ui.common.formatDay
 import es.ishigooka.iforgor.ui.common.formatMonth
 import es.ishigooka.iforgor.ui.history.DayState
 import es.ishigooka.iforgor.ui.history.dayStateLabel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -159,9 +160,10 @@ fun CalendarSection(
  *
  * The session stays the source of truth: when it changes month (arrows, the
  * date picker, Today, midnight rollover) the pager scrolls to it; when the
- * user settles the pager on another month, [onShowMonth] tells the session.
- * While the pager is moving to the session's month, the pages it passes are
- * not reported back.
+ * pager comes to rest on another month, [onShowMonth] tells the session. Every
+ * rest is checked, even on the page it started from, so a touch that interrupts
+ * a scroll cannot leave the two on different months. Pages passed while the
+ * pager follows the session are not reported back.
  */
 @Composable
 private fun MonthPager(
@@ -172,43 +174,37 @@ private fun MonthPager(
 ) {
     var pages by remember { mutableStateOf(CalendarPages(visibleMonth)) }
     val pagerState = remember { PagerState(currentPage = CalendarPages.CENTER, pageCount = { CalendarPages.COUNT }) }
-    var scrollingTo by remember { mutableStateOf<YearMonth?>(null) }
+    var following by remember { mutableStateOf(false) }
     val currentVisibleMonth by rememberUpdatedState(visibleMonth)
     val currentOnShowMonth by rememberUpdatedState(onShowMonth)
 
-    LaunchedEffect(visibleMonth) {
-        val target = pages.pageOf(visibleMonth)
-        if (target == null) {
-            scrollingTo = visibleMonth
-            pages = CalendarPages(visibleMonth)
-            pagerState.scrollToPage(CalendarPages.CENTER)
-        } else if (pagerState.isScrollInProgress || pagerState.settledPage != target) {
-            scrollingTo = visibleMonth
-            if (abs(target - pagerState.currentPage) <= 1) {
-                pagerState.animateScrollToPage(target)
-            } else {
-                pagerState.scrollToPage(target)
-            }
-        }
-        scrollingTo = null
-    }
-
     LaunchedEffect(pagerState) {
         launch {
-            // A drag takes over from a programmatic scroll; its result counts.
-            pagerState.interactionSource.interactions.collect { interaction ->
-                if (interaction is DragInteraction.Start) scrollingTo = null
+            snapshotFlow { currentVisibleMonth }.collectLatest { month ->
+                val target = pages.pageOf(month)
+                if (target == pagerState.currentPage && !pagerState.isScrollInProgress) return@collectLatest
+                following = true
+                try {
+                    if (target == null) {
+                        pages = CalendarPages(month)
+                        pagerState.scrollToPage(CalendarPages.CENTER)
+                    } else if (abs(target - pagerState.currentPage) <= 1) {
+                        pagerState.animateScrollToPage(target)
+                    } else {
+                        pagerState.scrollToPage(target)
+                    }
+                } finally {
+                    following = false
+                }
             }
         }
-        snapshotFlow { pagerState.settledPage }.collect { settled ->
-            val month = pages.monthAt(settled)
-            val pending = scrollingTo
-            if (pending != null) {
-                if (month == pending) scrollingTo = null
-            } else if (month != currentVisibleMonth) {
-                currentOnShowMonth(month)
+        // Null while moving, so coming to rest always emits.
+        snapshotFlow { pagerState.currentPage.takeUnless { following || pagerState.isScrollInProgress } }
+            .filterNotNull()
+            .collect { settled ->
+                val month = pages.monthAt(settled)
+                if (month != currentVisibleMonth) currentOnShowMonth(month)
             }
-        }
     }
 
     HorizontalPager(state = pagerState, modifier = modifier) { index ->
