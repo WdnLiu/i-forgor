@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -63,6 +64,31 @@ class CalendarSectionTest {
         assertEquals(start.plusMonths(3), visible)
         assertEquals(visible, monthOnScreen())
     }
+
+    @Test
+    fun reversingAnArrowAnimationRecentresTheMonth() {
+        show()
+        val centred = middleOfMonthX(start)
+
+        for (animatedFor in listOf(48L, 96L, 160L, 256L)) {
+            composeRule.mainClock.autoAdvance = false
+            changeMonth(start.plusMonths(1))
+            advanceFrames(animatedFor)
+            changeMonth(start)
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            assertEquals("reversed after $animatedFor ms", start, visible)
+            assertEquals("reversed after $animatedFor ms", centred, middleOfMonthX(start), 1f)
+        }
+    }
+
+    private fun middleOfMonthX(month: YearMonth): Float =
+        composeRule
+            .onNodeWithContentDescription(formatDate(month.atDay(15)), substring = true)
+            .fetchSemanticsNode()
+            .positionInRoot
+            .x
 
     private fun show() {
         composeRule.setContent {

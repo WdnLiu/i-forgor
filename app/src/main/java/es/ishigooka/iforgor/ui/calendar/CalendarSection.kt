@@ -182,7 +182,8 @@ private fun MonthPager(
         launch {
             snapshotFlow { currentVisibleMonth }.collectLatest { month ->
                 val target = pages.pageOf(month)
-                if (target == pagerState.currentPage && !pagerState.isScrollInProgress) return@collectLatest
+                // Always scroll: an interrupted scroll can stop between pages with
+                // the target already current. Scrolling to a centred page is a no-op.
                 following = true
                 try {
                     if (target == null) {

@@ -68,10 +68,10 @@ covers:
 The calendar state machine and source/runtime generation rules also have unit
 coverage in `CalendarSessionTest`, repository retention tests and
 `AlarmRuntimeTest`, and the month pager's page mapping in `CalendarPagesTest`.
-The current instrumented suite has 37 cases. The manual API 35 run is currently
+The current instrumented suite has 38 cases. The manual API 35 run is currently
 blocked on the standard GitHub-hosted runner. A local API 37 run on 2026-12-31
 passed 33/35; the two snooze cases also fail on `main` and are open. It predates
-the two header/pager agreement cases in `CalendarSectionTest`. The
+the three header/pager cases in `CalendarSectionTest`. The
 [runtime-verification case ledger](runtime-verification.md#case-ledger)
 records both. Earlier 20-case passes on API 26–37 predate the calendar tests.
 
