@@ -5,8 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -45,7 +45,7 @@ class CalendarSectionTest {
             composeRule.mainClock.autoAdvance = true
             composeRule.waitForIdle()
 
-            assertEquals("touched after $animatedFor ms", visible, monthOnScreen())
+            assertEquals("touched after $animatedFor ms", listOf(visible), monthsOnScreen())
         }
     }
 
@@ -62,7 +62,7 @@ class CalendarSectionTest {
         composeRule.waitForIdle()
 
         assertEquals(start.plusMonths(3), visible)
-        assertEquals(visible, monthOnScreen())
+        assertEquals(listOf(visible), monthsOnScreen())
     }
 
     @Test
@@ -123,16 +123,15 @@ class CalendarSectionTest {
         composeRule.waitForIdle()
     }
 
-    /** The month whose 15th, a date no neighbouring grid repeats, is inside the calendar body. */
-    private fun monthOnScreen(): YearMonth? {
-        val body = composeRule.onNodeWithTag(CALENDAR_MONTH_BODY_TAG).fetchSemanticsNode().boundsInRoot
-        return (-4L..4L).map { start.plusMonths(it) }.firstOrNull { month ->
-            composeRule
-                .onAllNodesWithContentDescription(formatDate(month.atDay(15)), substring = true)
-                .fetchSemanticsNodes()
-                .any { it.boundsInRoot.width > 0 && body.contains(it.boundsInRoot.center) }
+    /**
+     * The months on display, found by their 15th, which no neighbouring grid
+     * repeats. The pager also composes pages ahead of time without placing
+     * them, so a node that merely exists does not count.
+     */
+    private fun monthsOnScreen(): List<YearMonth> =
+        (-4L..4L).map { start.plusMonths(it) }.filter { month ->
+            composeRule.onNodeWithContentDescription(formatDate(month.atDay(15)), substring = true).isDisplayed()
         }
-    }
 
     private companion object {
         const val FRAME_MILLIS = 16L

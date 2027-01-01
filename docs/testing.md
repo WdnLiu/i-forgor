@@ -70,8 +70,8 @@ coverage in `CalendarSessionTest`, repository retention tests and
 `AlarmRuntimeTest`, and the month pager's page mapping in `CalendarPagesTest`.
 The current instrumented suite has 38 cases. The manual API 35 run is currently
 blocked on the standard GitHub-hosted runner. A local API 37 run on 2026-12-31
-passed 33/35; the two snooze cases also fail on `main` and are open. It predates
-the three header/pager cases in `CalendarSectionTest`. The
+passed 33/35; the two snooze cases also fail on `main`. With the harness fix in
+#70 merged in, a local API 37 run on 2027-01-01 passed 38/38. The
 [runtime-verification case ledger](runtime-verification.md#case-ledger)
 records both. Earlier 20-case passes on API 26–37 predate the calendar tests.
 
